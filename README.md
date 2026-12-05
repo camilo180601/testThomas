@@ -31,6 +31,8 @@ docker compose up -d --build
 
 La primera vez Flyway crea el esquema y carga un catálogo de ejemplo; además se crean usuarios y órdenes de demostración.
 
+También se entrega un respaldo completo de la base (esquema + datos) en [`database/ecommerce.sql`](database/ecommerce.sql), con instrucciones para restaurarlo en [`database/README.md`](database/README.md).
+
 | Usuario | Contraseña | Rol | Observación |
 |---|---|---|---|
 | `admin` | `Admin123*` | Administrador | Acceso total |
@@ -330,6 +332,7 @@ El proyecto sigue **Git Flow** con **Conventional Commits**:
 .
 ├── backend/                Spring Boot (Dockerfile, pom.xml, mvnw, checkstyle.xml)
 ├── frontend/               Angular (Dockerfile, nginx.conf)
+├── database/               Respaldo SQL completo de PostgreSQL (esquema + datos)
 ├── .github/workflows/      Pipeline de CI
 ├── docker-compose.yml      PostgreSQL + API + Web
 └── .env.example            Variables configurables
