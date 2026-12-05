@@ -30,6 +30,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    private static final String ADMIN = "ADMIN";
+
     private static final String[] PUBLIC_PATHS = {
         "/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/actuator/health/**"
     };
@@ -48,6 +50,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Autorización por ruta: se evalúa antes de la validación del cuerpo, así un cliente
+                        // recibe 403 y no detalles de validación. @PreAuthorize se mantiene como segunda capa.
+                        .requestMatchers("/api/users/me").authenticated()
+                        .requestMatchers("/api/users/**", "/api/inventory/**", "/api/reports/**", "/api/audit/**",
+                                "/api/discounts/settings").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/products/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/products/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PATCH, "/api/products/**", "/api/orders/*/status").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/products/**", "/api/orders/**").hasRole(ADMIN)
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> writeError(res, 401, "Unauthorized",
