@@ -275,9 +275,12 @@ curl -s -X POST localhost:8080/api/orders/random -H "Authorization: Bearer $TOKE
 ## 5. Pruebas y calidad
 
 ```bash
-# Backend: pruebas unitarias + cobertura JaCoCo + Checkstyle
+# Backend: unitarias (Surefire) + integración con Testcontainers (Failsafe) + JaCoCo + Checkstyle
 cd backend && ./mvnw verify
 open target/site/jacoco/index.html
+
+# Solo pruebas unitarias (sin Docker)
+cd backend && ./mvnw test
 
 # Frontend: ESLint + pruebas unitarias + build
 cd frontend && npm run lint && npm run test:ci && npx ng build
@@ -298,7 +301,19 @@ docker run --rm -v "$PWD/backend":/app -w /app maven:3.9-eclipse-temurin-25 mvn 
 | `ProductServiceTest` | 7 | SKU duplicado, inventario inicial, borrado con/sin ventas |
 | `JwtServiceTest` | 4 | Token válido, expirado, alterado, secreto débil |
 | `ReportServiceTest` | 4 | Top 5, clientes frecuentes, resumen |
-| Frontend (Vitest) | 19 | `AuthService`, interceptor JWT, guards, servicios HTTP, cálculo del carrito, CSV |
+| `AuditAspectTest` | 3 | Enmascarado de contraseñas, registro de fallos, usuario anónimo |
+| `AuthSecurityIT` | 9 | Login, registro, JWT inválido, autorización por rol en cada ruta |
+| `ProductInventoryIT` | 9 | CRUD, búsqueda multicriterio, paginación, movimientos de inventario |
+| `OrderDiscountIT` | 11 | 10 % en rango, 50 % aleatorio, +5 % cliente frecuente, fuera de rango, rollback de stock, ciclo de estados |
+| `ReportAuditIT` | 7 | Top 5 productos/clientes, productos activos, resumen, auditoría y columnas `created_by`/`updated_by` |
+| Frontend (Vitest) | 45 | Servicios, interceptores, guards, login, carrito de la orden, listado de productos, reportes, configuración de descuentos |
+
+Las pruebas `*IT` levantan un **PostgreSQL 18 real** con Testcontainers (requieren Docker o Podman) y ejercitan la API completa con MockMvc, seguridad JWT y migraciones Flyway incluidas.
+
+**Totales:** backend 58 unitarias + 36 de integración, **~94 % de cobertura de líneas** (JaCoCo); frontend 45 pruebas, **~79 % de cobertura de líneas** (`@vitest/coverage-v8`).
+
+> Con Podman en macOS, exportar antes de `./mvnw verify`:
+> `DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')` y `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock`.
 
 **Análisis estático:** Checkstyle en el backend (las reglas de severidad *error* rompen el build: imports sin usar, `*` imports, `equals/hashCode`), ESLint con las reglas recomendadas de `angular-eslint`, y TypeScript en modo `strict`. El pipeline incluye un paso opcional de **SonarCloud** que se activa al configurar el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` / `SONAR_PROJECT_KEY`.
 
