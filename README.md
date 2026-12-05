@@ -327,6 +327,22 @@ Las pruebas `*IT` levantan un **PostgreSQL 18 real** con Testcontainers (requier
 2. **frontend** — `npm ci`, ESLint, pruebas con Vitest (cobertura v8) y build de producción.
 3. **docker** — construye las imágenes con `docker compose build`, levanta el stack completo y hace un smoke test (health del API y login).
 
+[`.github/workflows/cd.yml`](.github/workflows/cd.yml) hace el **despliegue continuo** de las imágenes a **GitHub Container Registry**:
+
+- Se dispara cuando el CI de `master` termina en verde (`workflow_run`), al empujar un tag `vX.Y.Z` o manualmente.
+- Publica `ghcr.io/camilo180601/ecommerce-backend` y `ghcr.io/camilo180601/ecommerce-frontend` para `linux/amd64` y `linux/arm64`, con las etiquetas `latest`, `sha-<commit>` y, en los tags, `X.Y.Z` / `X.Y`.
+- Usa el `GITHUB_TOKEN` del workflow (sin secretos adicionales) y caché de capas de GitHub Actions.
+
+Para levantar el sistema con las imágenes publicadas, sin compilar nada localmente:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build
+# Versión específica: TAG=sha-abc1234 docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build
+```
+
+> Los paquetes de GHCR se crean privados la primera vez; para que cualquiera pueda descargarlos se marcan como públicos en *GitHub → Packages → ecommerce-backend/frontend → Package settings → Change visibility*.
+
 ---
 
 ## 7. Versionamiento

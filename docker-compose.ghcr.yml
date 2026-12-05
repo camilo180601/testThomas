@@ -1,0 +1,12 @@
+# Usa las imágenes publicadas en GHCR por el workflow CD en lugar de construirlas localmente:
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build
+# TAG permite fijar una versión (latest, sha-xxxxxxx, 1.0.0).
+services:
+  backend:
+    image: ghcr.io/camilo180601/ecommerce-backend:${TAG:-latest}
+    pull_policy: always
+
+  frontend:
+    image: ghcr.io/camilo180601/ecommerce-frontend:${TAG:-latest}
+    pull_policy: always

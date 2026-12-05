@@ -1,5 +1,5 @@
 # ---------- Build ----------
-FROM docker.io/library/maven:3.9-eclipse-temurin-25 AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /app
 COPY pom.xml checkstyle.xml ./
 RUN mvn -B -q dependency:go-offline
