@@ -112,7 +112,7 @@ Reglas (`DiscountService`):
 
 - Crear una orden descuenta existencias con bloqueo pesimista (`SELECT … FOR UPDATE`) para evitar sobreventa concurrente. Los inventarios se bloquean siempre en orden ascendente de producto, de modo que dos órdenes con los mismos productos no pueden producir un *deadlock*. Si no hay stock suficiente la orden se rechaza completa (transacción).
 - Cancelar o eliminar una orden no cancelada devuelve las existencias; la orden se bloquea para que dos cancelaciones simultáneas no las devuelvan dos veces.
-- Estados: `PENDING → PAID → SHIPPED → DELIVERED`, o `CANCELLED`. `DELIVERED` y `CANCELLED` son finales.
+- Estados: `PENDING → PAID → SHIPPED → DELIVERED`, sin saltos ni retrocesos. Solo se puede pasar a `CANCELLED` desde `PENDING` o `PAID`, antes del envío, porque cancelar devuelve las existencias. `DELIVERED` y `CANCELLED` son finales. El API informa en `nextStatuses` las transiciones posibles y la interfaz solo ofrece esas.
 - Un cliente solo ve y cancela (si está pendiente) sus propias órdenes; el administrador gestiona todas y puede registrar órdenes a nombre de un cliente.
 - Un producto con ventas no se elimina físicamente (para conservar el histórico): se desactiva.
 
@@ -314,7 +314,7 @@ docker run --rm -v "$PWD/backend":/app -w /app maven:3.9-eclipse-temurin-25 mvn 
 | Suite | Pruebas | Qué cubre |
 |---|---|---|
 | `DiscountServiceTest` | 12 | Todas las combinaciones de descuento, extremos del rango, promoción deshabilitada, tope 100 %, redondeo, validación del rango |
-| `OrderServiceTest` | 13 | Totales, orden de bloqueo de inventarios, consolidación de productos repetidos, producto/cliente inactivo, pedido aleatorio, cancelación con devolución de stock, estados finales, acceso a órdenes ajenas |
+| `OrderServiceTest` | 28 | Totales, orden de bloqueo de inventarios, consolidación de productos repetidos, producto/cliente inactivo, pedido aleatorio, cancelación con devolución de stock, estados finales, acceso a órdenes ajenas |
 | `InventoryServiceTest` | 9 | Entradas, salidas, conteo, stock negativo, stock insuficiente |
 | `UserServiceTest` | 7 | Registro, duplicados, protecciones del administrador, contraseña opcional |
 | `ProductServiceTest` | 7 | SKU duplicado, inventario inicial, borrado con/sin ventas |
@@ -327,11 +327,11 @@ docker run --rm -v "$PWD/backend":/app -w /app maven:3.9-eclipse-temurin-25 mvn 
 | `ProductInventoryIT` | 9 | CRUD, búsqueda multicriterio, paginación, movimientos de inventario |
 | `OrderDiscountIT` | 11 | 10 % en rango, 50 % aleatorio, +5 % cliente frecuente, fuera de rango, rollback de stock, ciclo de estados |
 | `ReportAuditIT` | 7 | Top 5 productos/clientes, productos activos, resumen, auditoría y columnas `created_by`/`updated_by` |
-| Frontend (Vitest) | 51 | Servicios, renovación de sesión, interceptores, guards, login, carrito de la orden, listado de productos, reportes, configuración de descuentos |
+| Frontend (Vitest) | 53 | Servicios, renovación de sesión, interceptores, guards, login, carrito de la orden, listado de productos, reportes, configuración de descuentos |
 
 Las pruebas `*IT` levantan un **PostgreSQL 18 real** con Testcontainers (requieren Docker o Podman) y ejercitan la API completa con MockMvc, seguridad JWT y migraciones Flyway incluidas.
 
-**Totales:** backend 59 unitarias + 48 de integración, **~94 % de cobertura de líneas** (JaCoCo); frontend 51 pruebas, **~80 % de cobertura de líneas** (`@vitest/coverage-v8`).
+**Totales:** backend 74 unitarias + 48 de integración, **~94 % de cobertura de líneas** (JaCoCo); frontend 53 pruebas, **~78 % de cobertura de líneas** (`@vitest/coverage-v8`).
 
 > Con Podman en macOS, exportar antes de `./mvnw verify`:
 > `DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')` y `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock`.
@@ -368,13 +368,17 @@ docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build
 
 ## 7. Versionamiento
 
-El proyecto sigue **Git Flow** con **Conventional Commits**:
+El proyecto sigue **GitHub Flow** (una sola rama estable y ramas cortas por funcionalidad) con **Conventional Commits**:
 
-- `master`: versiones estables, etiquetadas con versionamiento semántico (`vX.Y.Z`).
-- `develop`: integración.
-- `feature/*`: una rama por funcionalidad, integrada a `develop` con `--no-ff` para conservar el historial.
-- `release/*` y `hotfix/*` para estabilizar y corregir producción.
+- `master`: rama estable. Cada integración ejecuta el CI y, si termina en verde, el CD publica las imágenes.
+- `feature/*`: una rama por funcionalidad, creada desde `master`, validada por el CI en cada push e integrada con `--no-ff` para conservar su historial.
 - Mensajes `feat:`, `fix:`, `test:`, `docs:`, `ci:`, `build:`, `chore:`.
+
+Se eligió sobre Git Flow porque hay una sola versión en producción y despliegue continuo: ramas `develop` y `release/*` agregarían pasos sin beneficio. Cada imagen publicada se identifica con su commit (`sha-<commit>`); el CD también admite tags `vX.Y.Z` si se requieren versiones formales.
+
+```bash
+git log --oneline --graph   # ramas e integraciones
+```
 
 ---
 
