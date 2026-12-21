@@ -65,11 +65,9 @@ export class OrderListComponent implements OnInit {
     this.load();
   }
 
+  /** El tipado explícito es necesario: las celdas de mat-table exponen la fila como `any`. */
   nextStatuses(o: Order): OrderStatus[] {
-    if (o.status === 'DELIVERED' || o.status === 'CANCELLED') {
-      return [];
-    }
-    return this.statuses.filter((s) => s !== o.status && s !== 'PENDING');
+    return o.nextStatuses;
   }
 
   view(o: Order): void {

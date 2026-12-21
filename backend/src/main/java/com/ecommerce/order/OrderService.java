@@ -160,8 +160,9 @@ public class OrderService {
     }
 
     private void changeStatus(Order order, OrderStatus newStatus) {
-        if (order.getStatus().isFinal()) {
-            throw new BusinessException("La orden ya está en estado final " + order.getStatus());
+        if (!order.getStatus().next().contains(newStatus)) {
+            throw new BusinessException("Una orden en estado %s no puede pasar a %s"
+                    .formatted(order.getStatus().getLabel(), newStatus.getLabel()));
         }
         if (newStatus == OrderStatus.CANCELLED) {
             restoreStock(order);
