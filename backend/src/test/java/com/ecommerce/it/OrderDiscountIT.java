@@ -189,10 +189,13 @@ class OrderDiscountIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("El administrador avanza los estados; DELIVERED es final")
+    @DisplayName("El administrador avanza los estados en orden, sin saltos; DELIVERED es final")
     void statusLifecycle() throws Exception {
         Integer product = createProduct(admin, uniqueSku(), "500.00", 5);
         Integer orderId = read(order(login(registerCustomer(), CUSTOMER_PASSWORD), product, 1), "$.id");
+        mvc.perform(json(patch("/api/orders/" + orderId + "/status"), admin, "{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Una orden en estado Pendiente no puede pasar a Entregada"));
         for (String s : new String[] {"PAID", "SHIPPED", "DELIVERED"}) {
             mvc.perform(json(patch("/api/orders/" + orderId + "/status"), admin, "{\"status\":\"%s\"}".formatted(s)))
                     .andExpect(jsonPath("$.status").value(s));

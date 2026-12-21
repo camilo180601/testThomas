@@ -119,6 +119,8 @@ export interface Order {
   customerUsername: string;
   customerName: string;
   status: OrderStatus;
+  /** Transiciones que permite el backend desde el estado actual. */
+  nextStatuses: OrderStatus[];
   randomOrder: boolean;
   subtotal: number;
   discountPercentage: number;

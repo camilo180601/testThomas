@@ -39,6 +39,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -191,11 +193,24 @@ class OrderServiceTest {
         verify(inventoryService, never()).increase(any(), anyInt());
     }
 
-    @Test
-    void cannotChangeFinalStatus() {
-        TestSecurity.loginAs("admin", "ADMIN");
-        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order(OrderStatus.DELIVERED)));
-        assertThatThrownBy(() -> service.updateStatus(5L, OrderStatus.PAID)).isInstanceOf(BusinessException.class);
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,SHIPPED", "PAID,CANCELLED", "SHIPPED,DELIVERED"})
+    void allowsValidTransitions(OrderStatus from, OrderStatus to) {
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order(from)));
+        assertThat(service.updateStatus(5L, to).status()).isEqualTo(to);
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({"PENDING,DELIVERED", "PENDING,SHIPPED", "PENDING,PENDING", "PAID,PENDING", "PAID,DELIVERED",
+        "SHIPPED,PAID", "SHIPPED,CANCELLED", "DELIVERED,PAID", "DELIVERED,CANCELLED", "CANCELLED,PENDING",
+        "CANCELLED,CANCELLED"})
+    void rejectsInvalidTransitions(OrderStatus from, OrderStatus to) {
+        Order order = order(from);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        assertThatThrownBy(() -> service.updateStatus(5L, to)).isInstanceOf(BusinessException.class)
+                .hasMessage("Una orden en estado %s no puede pasar a %s".formatted(from.getLabel(), to.getLabel()));
+        assertThat(order.getStatus()).isEqualTo(from);
+        verify(inventoryService, never()).increase(any(), anyInt());
     }
 
     @Test
