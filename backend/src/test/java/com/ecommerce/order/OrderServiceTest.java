@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -116,6 +118,21 @@ class OrderServiceTest {
     }
 
     @Test
+    void locksInventoriesInAscendingProductIdToAvoidDeadlocks() {
+        when(userService.getByUsername("ana")).thenReturn(customer);
+        when(productService.getEntity(10L)).thenReturn(mouse);
+        when(productService.getEntity(11L)).thenReturn(keyboard);
+        when(discountService.calculate(any(), anyBoolean(), any(), any())).thenReturn(DiscountResult.none());
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.create(new OrderRequest(null, List.of(new OrderItemRequest(11L, 1), new OrderItemRequest(10L, 1))));
+
+        InOrder inOrder = inOrder(inventoryService);
+        inOrder.verify(inventoryService).decrease(mouse, 1);
+        inOrder.verify(inventoryService).decrease(keyboard, 1);
+    }
+
+    @Test
     void rejectsInactiveProduct() {
         mouse.setActive(false);
         when(productService.getEntity(10L)).thenReturn(mouse);
@@ -159,7 +176,7 @@ class OrderServiceTest {
     @Test
     void cancellingRestoresStock() {
         Order order = order(OrderStatus.PENDING);
-        when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
 
         OrderResponse res = service.cancel(5L);
 
@@ -169,7 +186,7 @@ class OrderServiceTest {
 
     @Test
     void customerCannotCancelShippedOrder() {
-        when(orderRepository.findById(5L)).thenReturn(Optional.of(order(OrderStatus.SHIPPED)));
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order(OrderStatus.SHIPPED)));
         assertThatThrownBy(() -> service.cancel(5L)).isInstanceOf(BusinessException.class);
         verify(inventoryService, never()).increase(any(), anyInt());
     }
@@ -177,7 +194,7 @@ class OrderServiceTest {
     @Test
     void cannotChangeFinalStatus() {
         TestSecurity.loginAs("admin", "ADMIN");
-        when(orderRepository.findById(5L)).thenReturn(Optional.of(order(OrderStatus.DELIVERED)));
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order(OrderStatus.DELIVERED)));
         assertThatThrownBy(() -> service.updateStatus(5L, OrderStatus.PAID)).isInstanceOf(BusinessException.class);
     }
 
@@ -204,7 +221,7 @@ class OrderServiceTest {
     @Test
     void deletingActiveOrderRestoresStock() {
         Order order = order(OrderStatus.PAID);
-        when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
         service.delete(5L);
         verify(inventoryService).increase(mouse, 2);
         verify(orderRepository).delete(order);
