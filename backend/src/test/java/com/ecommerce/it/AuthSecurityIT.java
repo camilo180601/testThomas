@@ -5,24 +5,29 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 class AuthSecurityIT extends AbstractIntegrationTest {
 
     @Test
-    @DisplayName("Login correcto devuelve el JWT y los datos del usuario")
+    @DisplayName("Login correcto deja los tokens en cookies HttpOnly y no los expone en el cuerpo")
     void loginReturnsToken() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"admin\",\"password\":\"Admin123*\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token", notNullValue()))
-                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(cookie().httpOnly("access_token", true))
+                .andExpect(cookie().sameSite("access_token", "Strict"))
+                .andExpect(cookie().path("access_token", "/api"))
+                .andExpect(cookie().httpOnly("refresh_token", true))
+                .andExpect(cookie().sameSite("refresh_token", "Strict"))
+                .andExpect(cookie().path("refresh_token", "/api/auth"))
+                .andExpect(jsonPath("$.token").doesNotExist())
                 .andExpect(jsonPath("$.user.role").value("ADMIN"));
     }
 
@@ -40,7 +45,7 @@ class AuthSecurityIT extends AbstractIntegrationTest {
     void requiresAuthentication() throws Exception {
         mvc.perform(get("/api/products")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Debe iniciar sesión"));
-        mvc.perform(get("/api/products").header(HttpHeaders.AUTHORIZATION, "Bearer token.falso.123"))
+        mvc.perform(auth(get("/api/products"), "token.falso.123"))
                 .andExpect(status().isUnauthorized());
     }
 

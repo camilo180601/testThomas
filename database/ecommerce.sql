@@ -18,10 +18,13 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+ALTER TABLE IF EXISTS ONLY public.refresh_tokens DROP CONSTRAINT IF EXISTS refresh_tokens_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.orders DROP CONSTRAINT IF EXISTS orders_customer_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.order_items DROP CONSTRAINT IF EXISTS order_items_product_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.order_items DROP CONSTRAINT IF EXISTS order_items_order_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.inventories DROP CONSTRAINT IF EXISTS inventories_product_id_fkey;
+DROP INDEX IF EXISTS public.idx_refresh_tokens_user;
+DROP INDEX IF EXISTS public.idx_refresh_tokens_family;
 DROP INDEX IF EXISTS public.idx_products_name;
 DROP INDEX IF EXISTS public.idx_products_category;
 DROP INDEX IF EXISTS public.idx_products_active;
@@ -37,6 +40,8 @@ DROP INDEX IF EXISTS public.flyway_schema_history_s_idx;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_username_key;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_pkey;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_email_key;
+ALTER TABLE IF EXISTS ONLY public.refresh_tokens DROP CONSTRAINT IF EXISTS refresh_tokens_token_hash_key;
+ALTER TABLE IF EXISTS ONLY public.refresh_tokens DROP CONSTRAINT IF EXISTS refresh_tokens_pkey;
 ALTER TABLE IF EXISTS ONLY public.products DROP CONSTRAINT IF EXISTS products_sku_key;
 ALTER TABLE IF EXISTS ONLY public.products DROP CONSTRAINT IF EXISTS products_pkey;
 ALTER TABLE IF EXISTS ONLY public.orders DROP CONSTRAINT IF EXISTS orders_pkey;
@@ -47,6 +52,7 @@ ALTER TABLE IF EXISTS ONLY public.flyway_schema_history DROP CONSTRAINT IF EXIST
 ALTER TABLE IF EXISTS ONLY public.discount_settings DROP CONSTRAINT IF EXISTS discount_settings_pkey;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_pkey;
 ALTER TABLE IF EXISTS public.users ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.refresh_tokens ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.products ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.orders ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.order_items ALTER COLUMN id DROP DEFAULT;
@@ -55,6 +61,8 @@ ALTER TABLE IF EXISTS public.discount_settings ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.audit_logs ALTER COLUMN id DROP DEFAULT;
 DROP SEQUENCE IF EXISTS public.users_id_seq;
 DROP TABLE IF EXISTS public.users;
+DROP SEQUENCE IF EXISTS public.refresh_tokens_id_seq;
+DROP TABLE IF EXISTS public.refresh_tokens;
 DROP SEQUENCE IF EXISTS public.products_id_seq;
 DROP TABLE IF EXISTS public.products;
 DROP SEQUENCE IF EXISTS public.orders_id_seq;
@@ -68,6 +76,21 @@ DROP SEQUENCE IF EXISTS public.discount_settings_id_seq;
 DROP TABLE IF EXISTS public.discount_settings;
 DROP SEQUENCE IF EXISTS public.audit_logs_id_seq;
 DROP TABLE IF EXISTS public.audit_logs;
+-- *not* dropping schema, since initdb creates it
+--
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
+--
+
+-- *not* creating schema, since initdb creates it
+
+
+--
+-- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA public IS '';
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -318,6 +341,41 @@ ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
 
 
 --
+-- Name: refresh_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.refresh_tokens (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    family_id uuid NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    rotated_at timestamp without time zone,
+    revoked_at timestamp without time zone
+);
+
+
+--
+-- Name: refresh_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.refresh_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: refresh_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.refresh_tokens_id_seq OWNED BY public.refresh_tokens.id;
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -333,7 +391,7 @@ CREATE TABLE public.users (
     updated_at timestamp without time zone,
     created_by character varying(50),
     updated_by character varying(50),
-    CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['ADMIN'::character varying, 'CUSTOMER'::character varying])::text[])))
+    CONSTRAINT users_role_check CHECK (((role)::text = ANY (ARRAY[('ADMIN'::character varying)::text, ('CUSTOMER'::character varying)::text])))
 );
 
 
@@ -399,6 +457,13 @@ ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.pro
 
 
 --
+-- Name: refresh_tokens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refresh_tokens ALTER COLUMN id SET DEFAULT nextval('public.refresh_tokens_id_seq'::regclass);
+
+
+--
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -424,6 +489,7 @@ INSERT INTO public.discount_settings (id, range_start, range_end, range_discount
 
 INSERT INTO public.flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) VALUES (1, '1', 'init schema', 'SQL', 'V1__init_schema.sql', 1272639319, 'ecommerce', '2026-12-04 23:12:01.580664', 16, true);
 INSERT INTO public.flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) VALUES (2, '2', 'seed catalog', 'SQL', 'V2__seed_catalog.sql', 747257765, 'ecommerce', '2026-12-04 23:12:01.607557', 3, true);
+INSERT INTO public.flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) VALUES (3, '3', 'refresh tokens', 'SQL', 'V3__refresh_tokens.sql', 1255655101, 'ecommerce', '2026-12-20 23:40:18.374743', 6, true);
 
 
 --
@@ -497,6 +563,12 @@ INSERT INTO public.products (id, sku, name, description, category, price, active
 
 
 --
+-- Data for Name: refresh_tokens; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -547,6 +619,13 @@ SELECT pg_catalog.setval('public.orders_id_seq', 7, true);
 --
 
 SELECT pg_catalog.setval('public.products_id_seq', 14, true);
+
+
+--
+-- Name: refresh_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.refresh_tokens_id_seq', 1, false);
 
 
 --
@@ -626,6 +705,22 @@ ALTER TABLE ONLY public.products
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_sku_key UNIQUE (sku);
+
+
+--
+-- Name: refresh_tokens refresh_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refresh_tokens
+    ADD CONSTRAINT refresh_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: refresh_tokens refresh_tokens_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refresh_tokens
+    ADD CONSTRAINT refresh_tokens_token_hash_key UNIQUE (token_hash);
 
 
 --
@@ -737,6 +832,20 @@ CREATE INDEX idx_products_name ON public.products USING btree (lower((name)::tex
 
 
 --
+-- Name: idx_refresh_tokens_family; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_refresh_tokens_family ON public.refresh_tokens USING btree (family_id);
+
+
+--
+-- Name: idx_refresh_tokens_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_refresh_tokens_user ON public.refresh_tokens USING btree (user_id);
+
+
+--
 -- Name: inventories inventories_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -766,6 +875,14 @@ ALTER TABLE ONLY public.order_items
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.users(id);
+
+
+--
+-- Name: refresh_tokens refresh_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refresh_tokens
+    ADD CONSTRAINT refresh_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --

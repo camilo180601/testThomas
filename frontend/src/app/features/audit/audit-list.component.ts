@@ -25,7 +25,7 @@ export class AuditListComponent implements OnInit {
   private readonly service = inject(AuditService);
 
   readonly entities = ['USER', 'PRODUCT', 'INVENTORY', 'ORDER', 'DISCOUNT_SETTINGS'];
-  readonly actions = ['LOGIN', 'LOGIN_FAILED', 'REGISTER', 'CREATE', 'CREATE_RANDOM', 'UPDATE', 'UPDATE_STATUS',
+  readonly actions = ['LOGIN', 'LOGIN_FAILED', 'LOGOUT', 'REFRESH_REUSED', 'REGISTER', 'CREATE', 'CREATE_RANDOM', 'UPDATE', 'UPDATE_STATUS',
     'ADJUST_STOCK', 'CANCEL', 'DELETE'];
   readonly columns = ['time', 'user', 'action', 'entity', 'result', 'details'];
   readonly page = signal<Page<AuditLog> | null>(null);

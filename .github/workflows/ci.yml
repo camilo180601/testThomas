@@ -84,9 +84,10 @@ jobs:
             if curl -fs http://localhost:4200/actuator/health | grep -q UP; then echo "Backend UP"; break; fi
             sleep 5
           done
-          curl -fs -X POST http://localhost:4200/api/auth/login \
+          curl -fs -X POST http://localhost:4200/api/auth/login -c cookies.txt \
             -H 'Content-Type: application/json' \
-            -d '{"username":"admin","password":"Admin123*"}' | grep -q token
+            -d '{"username":"admin","password":"Admin123*"}'
+          curl -fs -b cookies.txt http://localhost:4200/api/users/me | grep -q ADMIN
       - name: Logs ante fallo
         if: failure()
         run: docker compose logs

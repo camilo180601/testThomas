@@ -5,6 +5,7 @@ import com.ecommerce.common.PageResponse;
 import com.ecommerce.common.exception.BusinessException;
 import com.ecommerce.common.exception.ResourceNotFoundException;
 import com.ecommerce.order.OrderRepository;
+import com.ecommerce.security.RefreshTokenService;
 import com.ecommerce.security.SecurityUtils;
 import com.ecommerce.user.dto.RegisterRequest;
 import com.ecommerce.user.dto.UserCreateRequest;
@@ -26,6 +27,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
     @Auditable(action = "REGISTER", entity = "USER")
@@ -56,8 +58,12 @@ public class UserService {
         user.setFullName(req.fullName().trim());
         user.setRole(req.role());
         user.setActive(req.active());
-        if (req.password() != null && !req.password().isBlank()) {
+        boolean passwordChanged = req.password() != null && !req.password().isBlank();
+        if (passwordChanged) {
             user.setPassword(passwordEncoder.encode(req.password()));
+        }
+        if (passwordChanged || !user.isActive()) {
+            refreshTokenService.revokeAll(id);
         }
         return UserResponse.from(user);
     }
@@ -70,6 +76,9 @@ public class UserService {
             throw new BusinessException("No puede desactivar su propio usuario");
         }
         user.setActive(active);
+        if (!active) {
+            refreshTokenService.revokeAll(id);
+        }
         return UserResponse.from(user);
     }
 

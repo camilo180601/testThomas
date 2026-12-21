@@ -21,10 +21,12 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -87,7 +89,9 @@ public class OrderService {
         order.setCustomer(customer);
         order.setRandomOrder(randomOrder);
         BigDecimal subtotal = BigDecimal.ZERO;
-        for (Map.Entry<Long, Integer> entry : items.entrySet()) {
+        // Orden ascendente por id: todas las transacciones bloquean los inventarios en la misma secuencia
+        // y dos órdenes con los mismos productos no pueden esperarse mutuamente (deadlock).
+        for (Map.Entry<Long, Integer> entry : new TreeMap<>(items).entrySet()) {
             Product product = productService.getEntity(entry.getKey());
             if (!product.isActive()) {
                 throw new BusinessException("El producto '" + product.getName() + "' no está disponible");
@@ -122,13 +126,13 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse findById(Long id) {
-        return OrderResponse.from(getAccessible(id));
+        return OrderResponse.from(checkAccess(getEntity(id)));
     }
 
     @Transactional
     @Auditable(action = "UPDATE_STATUS", entity = "ORDER")
     public OrderResponse updateStatus(Long id, OrderStatus newStatus) {
-        Order order = getEntity(id);
+        Order order = getForUpdate(id);
         changeStatus(order, newStatus);
         return OrderResponse.from(order);
     }
@@ -137,7 +141,7 @@ public class OrderService {
     @Transactional
     @Auditable(action = "CANCEL", entity = "ORDER")
     public OrderResponse cancel(Long id) {
-        Order order = getAccessible(id);
+        Order order = checkAccess(getForUpdate(id));
         if (!SecurityUtils.isAdmin() && order.getStatus() != OrderStatus.PENDING) {
             throw new BusinessException("Solo se pueden cancelar órdenes pendientes");
         }
@@ -148,7 +152,7 @@ public class OrderService {
     @Transactional
     @Auditable(action = "DELETE", entity = "ORDER")
     public void delete(Long id) {
-        Order order = getEntity(id);
+        Order order = getForUpdate(id);
         if (order.getStatus() != OrderStatus.CANCELLED) {
             restoreStock(order);
         }
@@ -166,7 +170,9 @@ public class OrderService {
     }
 
     private void restoreStock(Order order) {
-        order.getItems().forEach(i -> inventoryService.increase(i.getProduct(), i.getQuantity()));
+        order.getItems().stream()
+                .sorted(Comparator.comparing((OrderItem i) -> i.getProduct().getId()))
+                .forEach(i -> inventoryService.increase(i.getProduct(), i.getQuantity()));
     }
 
     private User resolveCustomer(Long customerId) {
@@ -176,13 +182,16 @@ public class OrderService {
         return userService.getByUsername(SecurityUtils.currentUsername());
     }
 
-    private Order getAccessible(Long id) {
-        Order order = getEntity(id);
+    private Order checkAccess(Order order) {
         if (!SecurityUtils.isAdmin()
                 && !order.getCustomer().getUsername().equalsIgnoreCase(SecurityUtils.currentUsername())) {
             throw new AccessDeniedException("La orden no pertenece al usuario");
         }
         return order;
+    }
+
+    private Order getForUpdate(Long id) {
+        return orderRepository.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("Orden", id));
     }
 
     private Order getEntity(Long id) {

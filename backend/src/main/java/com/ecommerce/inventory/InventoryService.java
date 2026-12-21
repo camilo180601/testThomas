@@ -7,6 +7,8 @@ import com.ecommerce.common.exception.ResourceNotFoundException;
 import com.ecommerce.inventory.dto.InventoryResponse;
 import com.ecommerce.inventory.dto.StockAdjustmentRequest;
 import com.ecommerce.product.Product;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public PageResponse<InventoryResponse> search(String term, boolean lowStock, Pageable pageable) {
@@ -65,8 +68,14 @@ public class InventoryService {
         inv.setQuantity(inv.getQuantity() + quantity);
     }
 
+    /**
+     * Bloqueo pesimista (SELECT ... FOR UPDATE). Se usa refresh y no una consulta con @Lock porque el inventario
+     * suele estar ya cargado junto con su producto: refresh relee las existencias una vez obtenido el bloqueo.
+     */
     private Inventory lockByProduct(Long productId) {
-        return inventoryRepository.findByProductIdForUpdate(productId)
+        Inventory inv = inventoryRepository.findByProductId(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventario del producto", productId));
+        entityManager.refresh(inv, LockModeType.PESSIMISTIC_WRITE);
+        return inv;
     }
 }

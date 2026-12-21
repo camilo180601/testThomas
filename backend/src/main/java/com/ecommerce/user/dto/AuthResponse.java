@@ -2,5 +2,6 @@ package com.ecommerce.user.dto;
 
 import java.time.Instant;
 
-public record AuthResponse(String token, String tokenType, Instant expiresAt, UserResponse user) {
+/** Los tokens no van en el cuerpo: viajan solo en cookies HttpOnly. */
+public record AuthResponse(Instant expiresAt, UserResponse user) {
 }

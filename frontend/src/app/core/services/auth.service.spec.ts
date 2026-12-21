@@ -2,72 +2,89 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthResponse } from '../models';
+import { AuthResponse, User } from '../models';
 import { AuthService } from './auth.service';
 
-const future = () => new Date(Date.now() + 3600000).toISOString();
-
-const response = (role: 'ADMIN' | 'CUSTOMER', expiresAt = future()): AuthResponse => ({
-    token: 'jwt-token',
-    tokenType: 'Bearer',
-    expiresAt,
-    user: { id: 1, username: 'ana', email: 'a@x.com', fullName: 'Ana', role, active: true },
+const user = (role: 'ADMIN' | 'CUSTOMER'): User => ({
+  id: 1, username: 'ana', email: 'a@x.com', fullName: 'Ana', role, active: true,
 });
+const response = (role: 'ADMIN' | 'CUSTOMER'): AuthResponse => ({ expiresAt: '2030-01-01T00:00:00Z', user: user(role) });
+const unauthorized = { status: 401, statusText: 'Unauthorized' };
 
 describe('AuthService', () => {
-    let service: AuthService;
-    let http: HttpTestingController;
+  let service: AuthService;
+  let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
 
-    function setup(): void {
-        TestBed.configureTestingModule({
-            providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
-        });
-        service = TestBed.inject(AuthService);
-        http = TestBed.inject(HttpTestingController);
-    }
-
-    beforeEach(() => localStorage.clear());
-    afterEach(() => http.verify());
-
-    it('guarda la sesión al iniciar sesión', () => {
-        setup();
-        service.login({ username: 'ana', password: 'x' }).subscribe();
-        const req = http.expectOne('/api/auth/login');
-        expect(req.request.method).toBe('POST');
-        req.flush(response('CUSTOMER'));
-
-        expect(service.isAuthenticated()).toBe(true);
-        expect(service.isAdmin()).toBe(false);
-        expect(service.token).toBe('jwt-token');
-        expect(localStorage.getItem('ecommerce.session')).toContain('jwt-token');
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     });
+    service = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
 
-    it('identifica administradores', () => {
-        setup();
-        service.login({ username: 'admin', password: 'x' }).subscribe();
-        http.expectOne('/api/auth/login').flush(response('ADMIN'));
-        expect(service.isAdmin()).toBe(true);
-    });
+  afterEach(() => http.verify());
 
-    it('cierra sesión y redirige al login', () => {
-        setup();
-        const router = TestBed.inject(Router);
-        vi.spyOn(router, 'navigate').mockResolvedValue(true);
-        service.login({ username: 'ana', password: 'x' }).subscribe();
-        http.expectOne('/api/auth/login').flush(response('CUSTOMER'));
+  function login(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER'): void {
+    service.login({ username: 'ana', password: 'x' }).subscribe();
+    http.expectOne('/api/auth/login').flush(response(role));
+  }
 
-        service.logout();
+  it('mantiene la sesión solo en memoria, sin guardar nada en localStorage', () => {
+    login();
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.isAdmin()).toBe(false);
+    expect(localStorage.length).toBe(0);
+  });
 
-        expect(service.isAuthenticated()).toBe(false);
-        expect(localStorage.getItem('ecommerce.session')).toBeNull();
-        expect(router.navigate).toHaveBeenCalledWith(['/login']);
-    });
+  it('identifica administradores', () => {
+    login('ADMIN');
+    expect(service.isAdmin()).toBe(true);
+  });
 
-    it('no restaura una sesión expirada', () => {
-        const expired = response('CUSTOMER', new Date(Date.now() - 1000).toISOString());
-        localStorage.setItem('ecommerce.session', JSON.stringify(expired));
-        setup();
-        expect(service.isAuthenticated()).toBe(false);
-        expect(service.token).toBeNull();
-    });
+  it('restaura la sesión al recargar y elimina el token de versiones anteriores', () => {
+    localStorage.setItem('ecommerce.session', '{"token":"viejo"}');
+    service.restore().subscribe();
+    http.expectOne('/api/users/me').flush(user('ADMIN'));
+    expect(service.isAdmin()).toBe(true);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('arranca sin sesión si el servidor no la reconoce', () => {
+    const done = vi.fn();
+    service.restore().subscribe(done);
+    http.expectOne('/api/users/me').flush(null, unauthorized);
+    expect(done).toHaveBeenCalled();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('comparte una única renovación entre peticiones simultáneas', () => {
+    const done = vi.fn();
+    service.refresh().subscribe(done);
+    service.refresh().subscribe(done);
+    http.expectOne('/api/auth/refresh').flush(response('CUSTOMER'));
+    expect(done).toHaveBeenCalledTimes(2);
+
+    service.refresh().subscribe();
+    http.expectOne('/api/auth/refresh').flush(response('CUSTOMER'));
+  });
+
+  it('cierra la sesión en el servidor y redirige al login', () => {
+    login();
+    service.logout();
+    http.expectOne('/api/auth/logout').flush(null);
+    expect(service.isAuthenticated()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('no aparenta haber cerrado sesión si el servidor falla', () => {
+    login();
+    service.logout();
+    http.expectOne('/api/auth/logout').error(new ProgressEvent('error'));
+    expect(service.isAuthenticated()).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

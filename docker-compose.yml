@@ -29,8 +29,12 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-ecommerce}
       DB_USERNAME: ${DB_USERNAME:-ecommerce}
       DB_PASSWORD: ${DB_PASSWORD:-ecommerce}
+      # SOLO PARA SIMULACIÓN: este secreto está en el repositorio para que la prueba técnica se ejecute sin configuración.
+      # En producción real no se versiona ni tiene valor por defecto: se inyecta desde un gestor de secretos.
       JWT_SECRET: ${JWT_SECRET:-Y2FtYmlhLWVzdGUtc2VjcmV0by1lbi1wcm9kdWNjaW9uLWVjb21tZXJjZS0yMDI1LWp3dA==}
-      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-15}
+      JWT_REFRESH_EXPIRATION_DAYS: ${JWT_REFRESH_EXPIRATION_DAYS:-7}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: http://localhost:${WEB_PORT:-4200},http://localhost:4200
       SEED_DATA: ${SEED_DATA:-true}
     ports:

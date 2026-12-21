@@ -39,12 +39,20 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operations-sorter: method
+    csrf:
+      enabled: true
 
 app:
   jwt:
-    # En producción se debe sobrescribir con la variable de entorno JWT_SECRET (Base64, >= 256 bits)
+    # SOLO PARA SIMULACIÓN: este secreto está en el repositorio para que la prueba técnica se ejecute sin configuración.
+    # En un entorno productivo real nunca se versiona: se inyecta con JWT_SECRET desde un gestor de secretos
+    # (Vault, AWS Secrets Manager, etc.), es distinto por ambiente y se rota. Formato: Base64, >= 256 bits.
     secret: ${JWT_SECRET:tJ1TeUyLAwU4TBOtFRRbqzFffCyFtR7G2aCw9+XzJBrPtr7Okq2X7W9kG0K6t4/l}
-    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:15}
+    refresh-expiration-days: ${JWT_REFRESH_EXPIRATION_DAYS:7}
+  cookies:
+    # false porque la demo corre en http://localhost; con HTTPS debe ser true
+    secure: ${COOKIE_SECURE:false}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost}
   seed:
