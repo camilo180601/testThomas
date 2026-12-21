@@ -15,7 +15,7 @@ class JwtServiceTest {
     private static final Instant NOW = Instant.parse("2025-05-15T12:00:00Z");
 
     private JwtService service(Instant at) {
-        return new JwtService(new JwtProperties(SECRET, 60), Clock.fixed(at, ZoneOffset.UTC));
+        return new JwtService(new JwtProperties(SECRET, 60, 7), Clock.fixed(at, ZoneOffset.UTC));
     }
 
     @Test
@@ -40,7 +40,7 @@ class JwtServiceTest {
 
     @Test
     void rejectsShortSecret() {
-        assertThatThrownBy(() -> new JwtService(new JwtProperties("corto", 60), Clock.systemUTC()))
+        assertThatThrownBy(() -> new JwtService(new JwtProperties("corto", 60, 7), Clock.systemUTC()))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.ecommerce.TestSecurity;
 import com.ecommerce.common.exception.BusinessException;
 import com.ecommerce.order.OrderRepository;
+import com.ecommerce.security.RefreshTokenService;
 import com.ecommerce.user.dto.RegisterRequest;
 import com.ecommerce.user.dto.UserResponse;
 import com.ecommerce.user.dto.UserUpdateRequest;
@@ -31,6 +32,8 @@ class UserServiceTest {
     private OrderRepository orderRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private RefreshTokenService refreshTokenService;
     @InjectMocks
     private UserService service;
 
@@ -105,6 +108,7 @@ class UserServiceTest {
         assertThat(res.active()).isFalse();
         assertThat(ana.getPassword()).isEqualTo("old-hash");
         verify(passwordEncoder, never()).encode(any());
+        verify(refreshTokenService).revokeAll(2L);
     }
 
     private static User user(Long id, String username, Role role) {

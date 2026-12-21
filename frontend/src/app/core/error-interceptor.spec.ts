@@ -9,16 +9,16 @@ describe('errorInterceptor', () => {
   let http: HttpClient;
   let ctrl: HttpTestingController;
   let notify: { error: ReturnType<typeof vi.fn> };
-  let logout: ReturnType<typeof vi.fn>;
+  let endSession: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     notify = { error: vi.fn() };
-    logout = vi.fn();
+    endSession = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { logout } },
+        { provide: AuthService, useValue: { endSession } },
         { provide: NotificationService, useValue: notify },
       ],
     });
@@ -31,7 +31,7 @@ describe('errorInterceptor', () => {
   it('cierra la sesión cuando el API responde 401', () => {
     call('/api/products');
     ctrl.expectOne('/api/products').flush({ message: 'x' }, { status: 401, statusText: 'Unauthorized' });
-    expect(logout).toHaveBeenCalled();
+    expect(endSession).toHaveBeenCalled();
     expect(notify.error).toHaveBeenCalledWith('La sesión expiró, inicie sesión nuevamente');
   });
 
@@ -42,7 +42,7 @@ describe('errorInterceptor', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     expect(notify.error).toHaveBeenCalledWith('Datos de entrada inválidos: Requerido');
-    expect(logout).not.toHaveBeenCalled();
+    expect(endSession).not.toHaveBeenCalled();
   });
 
   it('avisa cuando no hay conexión con el servidor', () => {

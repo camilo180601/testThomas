@@ -3,16 +3,20 @@ package com.ecommerce.it;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ecommerce.security.AuthCookies;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.util.Arrays;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -39,11 +43,15 @@ public abstract class AbstractIntegrationTest {
     protected MockMvc mvc;
 
     protected String login(String username, String password) throws Exception {
-        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        return loginSession(username, password).getCookie(AuthCookies.ACCESS).getValue();
+    }
+
+    /** Respuesta completa del login, con las cookies de acceso y de renovación. */
+    protected MockHttpServletResponse loginSession(String username, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.token");
+                .andReturn().getResponse();
     }
 
     protected String adminToken() throws Exception {
@@ -76,8 +84,23 @@ public abstract class AbstractIntegrationTest {
         return "IT-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
     }
 
+    /**
+     * Envía el token CSRF como lo hace Angular: cookie XSRF-TOKEN más cabecera. No se usa el csrf() de
+     * spring-security-test porque reemplaza el repositorio real de cookies para el resto de las pruebas.
+     */
+    protected static RequestPostProcessor csrf() {
+        return request -> {
+            Cookie[] cookies = request.getCookies() == null ? new Cookie[0] : request.getCookies();
+            Cookie[] all = Arrays.copyOf(cookies, cookies.length + 1);
+            all[cookies.length] = new Cookie("XSRF-TOKEN", "csrf-it");
+            request.setCookies(all);
+            request.addHeader("X-XSRF-TOKEN", "csrf-it");
+            return request;
+        };
+    }
+
     protected static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder req, String token) {
-        return req.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        return req.cookie(new Cookie(AuthCookies.ACCESS, token)).with(csrf());
     }
 
     protected static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder req, String token, String body) {

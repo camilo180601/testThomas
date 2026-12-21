@@ -11,7 +11,8 @@ Contiene:
 | `orders` / `order_items` | 7 / 11 | Órdenes de demostración con descuentos aplicados |
 | `discount_settings` | 1 | Promoción vigente del 01/01/2026 al 31/12/2027 (10 % / 50 % / 5 %, cliente frecuente desde 3 órdenes) |
 | `audit_logs` | 0 | Se llena con el uso de la aplicación |
-| `flyway_schema_history` | 2 | Historial de migraciones, para que la aplicación reconozca el esquema |
+| `refresh_tokens` | 0 | Sesiones abiertas (solo el hash de cada token) |
+| `flyway_schema_history` | 3 | Historial de migraciones, para que la aplicación reconozca el esquema |
 
 Credenciales de la aplicación: `admin / Admin123*` y `ana.gomez / Cliente123*` (ver el README principal).
 

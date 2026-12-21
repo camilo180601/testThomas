@@ -4,7 +4,7 @@ import { AuthService } from './services/auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.token ? true : inject(Router).createUrlTree(['/login']);
+  return auth.isAuthenticated() ? true : inject(Router).createUrlTree(['/login']);
 };
 
 export const adminGuard: CanActivateFn = () => {
@@ -14,5 +14,5 @@ export const adminGuard: CanActivateFn = () => {
 
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.token ? inject(Router).createUrlTree(['/dashboard']) : true;
+  return auth.isAuthenticated() ? inject(Router).createUrlTree(['/dashboard']) : true;
 };

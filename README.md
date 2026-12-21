@@ -67,7 +67,7 @@ cd frontend && npm install && npm start       # http://localhost:4200 (proxy de 
 
 | Requerimiento | Implementación |
 |---|---|
-| a) Login | `POST /api/auth/login` con JWT (HS256, expiración configurable). Pantalla de login con sesión persistente. |
+| a) Login | `POST /api/auth/login` con JWT firmado con HMAC (15 min) y refresh token (7 días) en cookies `HttpOnly`. La sesión se renueva sola y se conserva al recargar. |
 | b) Creación de usuario | Auto-registro público (`POST /api/auth/register`, rol Cliente) y creación por el administrador con rol a elección. |
 | c) Gestión de usuarios | CRUD, búsqueda, cambio de rol, activar/desactivar, cambio de contraseña. Protecciones: un admin no puede eliminarse, desactivarse ni quitarse el rol a sí mismo; un usuario con órdenes no se elimina (se desactiva). |
 | d) CRUD | Productos, inventarios (entradas, salidas, conteo físico, stock mínimo), órdenes (crear, consultar, cambiar estado, cancelar, eliminar) y usuarios. |
@@ -110,8 +110,8 @@ Reglas (`DiscountService`):
 
 ### Reglas de inventario y órdenes
 
-- Crear una orden descuenta existencias con bloqueo pesimista (`SELECT … FOR UPDATE`) para evitar sobreventa concurrente; si no hay stock suficiente la orden se rechaza completa (transacción).
-- Cancelar o eliminar una orden no cancelada devuelve las existencias.
+- Crear una orden descuenta existencias con bloqueo pesimista (`SELECT … FOR UPDATE`) para evitar sobreventa concurrente. Los inventarios se bloquean siempre en orden ascendente de producto, de modo que dos órdenes con los mismos productos no pueden producir un *deadlock*. Si no hay stock suficiente la orden se rechaza completa (transacción).
+- Cancelar o eliminar una orden no cancelada devuelve las existencias; la orden se bloquea para que dos cancelaciones simultáneas no las devuelvan dos veces.
 - Estados: `PENDING → PAID → SHIPPED → DELIVERED`, o `CANCELLED`. `DELIVERED` y `CANCELLED` son finales.
 - Un cliente solo ve y cancela (si está pendiente) sus propias órdenes; el administrador gestiona todas y puede registrar órdenes a nombre de un cliente.
 - Un producto con ventas no se elimina físicamente (para conservar el histórico): se desactiva.
@@ -142,7 +142,7 @@ backend/src/main/java/com/ecommerce
 ├── order/        órdenes, ítems, pedido aleatorio
 ├── product/      catálogo y búsqueda con Specifications
 ├── report/       reportes y resumen del dashboard
-├── security/     JWT, filtro, configuración de Spring Security
+├── security/     JWT, refresh tokens, cookies, CSRF, configuración de Spring Security
 └── user/         usuarios, registro, login
 ```
 
@@ -152,15 +152,31 @@ Decisiones relevantes:
 - **`Clock` y `Random` inyectados** para que las reglas dependientes de la fecha y del azar sean deterministas en las pruebas.
 - **Auditoría con AOP**: basta anotar un método de servicio con `@Auditable(action, entity)`. El registro se guarda en una transacción independiente (`REQUIRES_NEW`), así que los intentos fallidos también quedan registrados.
 - **Errores homogéneos**: `GlobalExceptionHandler` responde siempre con `{status, error, message, path, fieldErrors}` y mensajes en español.
-- **Seguridad**: contraseñas con BCrypt, JWT sin estado, autorización por rol con `@PreAuthorize`, usuarios inactivos no pueden autenticarse ni usar tokens emitidos previamente.
+- **Seguridad**: contraseñas con BCrypt, autorización por rol en rutas y con `@PreAuthorize`, usuarios inactivos no pueden autenticarse ni usar tokens emitidos previamente. El manejo de la sesión se detalla abajo.
 
-**Frontend** — Angular standalone con lazy loading por pantalla, signals, guards (`authGuard`, `adminGuard`, `guestGuard`) e interceptores funcionales (JWT y manejo centralizado de errores con notificaciones). Formato de moneda y fechas en `es-CO`.
+#### Sesión y tokens
+
+| Cookie | Contenido | Duración | Atributos |
+|---|---|---|---|
+| `access_token` | JWT firmado | 15 min | `HttpOnly`, `SameSite=Strict`, `Path=/api` |
+| `refresh_token` | Valor aleatorio de 256 bits | 7 días desde el login | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` |
+| `XSRF-TOKEN` | Token CSRF | Sesión del navegador | Legible por Angular, que lo devuelve en `X-XSRF-TOKEN` |
+
+- **Sin tokens en JavaScript:** no hay nada en `localStorage` ni en el cuerpo de las respuestas, así que un XSS no puede extraer la sesión.
+- **Rotación:** cada refresh token sirve una sola vez. Si uno ya usado reaparece se asume robo, se revoca toda la sesión y queda auditado (`REFRESH_REUSED`). Hay 10 segundos de tolerancia para dos pestañas que renuevan a la vez.
+- **Revocación:** en la base solo se guarda el hash SHA-256. Cerrar sesión, cambiar la contraseña o desactivar al usuario revoca sus refresh tokens. Un JWT ya emitido vence por sí solo en máximo 15 minutos; el de un usuario inactivo se rechaza de inmediato.
+- **CSRF:** como el navegador envía las cookies automáticamente, toda escritura exige además el token CSRF.
+
+> **Solo para simulación:** el secreto JWT por defecto está en el repositorio para que la prueba se ejecute sin configuración. En un entorno productivo real no se versiona: se inyecta con `JWT_SECRET` desde un gestor de secretos, distinto por ambiente. Con HTTPS también se activa `COOKIE_SECURE=true`.
+
+**Frontend** — Angular standalone con lazy loading por pantalla, signals, guards (`authGuard`, `adminGuard`, `guestGuard`) e interceptores funcionales (renovación transparente de la sesión y manejo centralizado de errores con notificaciones). Formato de moneda y fechas en `es-CO`.
 
 ### Modelo de datos
 
 ```mermaid
 erDiagram
     USERS ||--o{ ORDERS : realiza
+    USERS ||--o{ REFRESH_TOKENS : "inicia sesión"
     ORDERS ||--|{ ORDER_ITEMS : contiene
     PRODUCTS ||--o{ ORDER_ITEMS : vendido_en
     PRODUCTS ||--|| INVENTORIES : tiene
@@ -238,7 +254,9 @@ Documentación interactiva completa en **Swagger UI**. Resumen:
 
 | Método | Endpoint | Rol | Descripción |
 |---|---|---|---|
-| POST | `/api/auth/login` | público | Inicia sesión y devuelve el JWT |
+| POST | `/api/auth/login` | público | Inicia sesión y deja los tokens en cookies `HttpOnly` |
+| POST | `/api/auth/refresh` | cookie | Renueva la sesión |
+| POST | `/api/auth/logout` | cookie | Revoca la sesión y elimina las cookies |
 | POST | `/api/auth/register` | público | Registro de cliente |
 | GET | `/api/users/me` | autenticado | Usuario actual |
 | GET/POST/PUT/DELETE | `/api/users[/{id}]` | ADMIN | Gestión de usuarios |
@@ -263,10 +281,11 @@ Documentación interactiva completa en **Swagger UI**. Resumen:
 Ejemplo:
 
 ```bash
-TOKEN=$(curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
-  -d '{"username":"ana.gomez","password":"Cliente123*"}' | jq -r .token)
+curl -s -c cookies.txt -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"ana.gomez","password":"Cliente123*"}'
 
-curl -s -X POST localhost:8080/api/orders/random -H "Authorization: Bearer $TOKEN" | jq '{total, discountPercentage, appliedDiscounts}'
+curl -s -b cookies.txt -X POST localhost:8080/api/orders/random \
+  -H "X-XSRF-TOKEN: $(awk '/XSRF-TOKEN/ {print $7}' cookies.txt)" | jq '{total, discountPercentage, appliedDiscounts}'
 # { "total": 670950.00, "discountPercentage": 55.00, "appliedDiscounts": ["PEDIDO_ALEATORIO 50%", "CLIENTE_FRECUENTE 5%"] }
 ```
 
@@ -295,22 +314,24 @@ docker run --rm -v "$PWD/backend":/app -w /app maven:3.9-eclipse-temurin-25 mvn 
 | Suite | Pruebas | Qué cubre |
 |---|---|---|
 | `DiscountServiceTest` | 12 | Todas las combinaciones de descuento, extremos del rango, promoción deshabilitada, tope 100 %, redondeo, validación del rango |
-| `OrderServiceTest` | 12 | Totales, consolidación de productos repetidos, producto/cliente inactivo, pedido aleatorio, cancelación con devolución de stock, estados finales, acceso a órdenes ajenas |
+| `OrderServiceTest` | 13 | Totales, orden de bloqueo de inventarios, consolidación de productos repetidos, producto/cliente inactivo, pedido aleatorio, cancelación con devolución de stock, estados finales, acceso a órdenes ajenas |
 | `InventoryServiceTest` | 9 | Entradas, salidas, conteo, stock negativo, stock insuficiente |
 | `UserServiceTest` | 7 | Registro, duplicados, protecciones del administrador, contraseña opcional |
 | `ProductServiceTest` | 7 | SKU duplicado, inventario inicial, borrado con/sin ventas |
 | `JwtServiceTest` | 4 | Token válido, expirado, alterado, secreto débil |
 | `ReportServiceTest` | 4 | Top 5, clientes frecuentes, resumen |
 | `AuditAspectTest` | 3 | Enmascarado de contraseñas, registro de fallos, usuario anónimo |
-| `AuthSecurityIT` | 9 | Login, registro, JWT inválido, autorización por rol en cada ruta |
+| `AuthSecurityIT` | 9 | Login con cookies `HttpOnly`, registro, JWT inválido, autorización por rol en cada ruta |
+| `SessionIT` | 9 | Rotación, reutilización y vencimiento del refresh token, cierre de sesión, revocación, CSRF |
+| `OrderConcurrencyIT` | 3 | Órdenes cruzadas sin deadlock, sin sobreventa, cancelación simultánea |
 | `ProductInventoryIT` | 9 | CRUD, búsqueda multicriterio, paginación, movimientos de inventario |
 | `OrderDiscountIT` | 11 | 10 % en rango, 50 % aleatorio, +5 % cliente frecuente, fuera de rango, rollback de stock, ciclo de estados |
 | `ReportAuditIT` | 7 | Top 5 productos/clientes, productos activos, resumen, auditoría y columnas `created_by`/`updated_by` |
-| Frontend (Vitest) | 45 | Servicios, interceptores, guards, login, carrito de la orden, listado de productos, reportes, configuración de descuentos |
+| Frontend (Vitest) | 51 | Servicios, renovación de sesión, interceptores, guards, login, carrito de la orden, listado de productos, reportes, configuración de descuentos |
 
 Las pruebas `*IT` levantan un **PostgreSQL 18 real** con Testcontainers (requieren Docker o Podman) y ejercitan la API completa con MockMvc, seguridad JWT y migraciones Flyway incluidas.
 
-**Totales:** backend 58 unitarias + 36 de integración, **~94 % de cobertura de líneas** (JaCoCo); frontend 45 pruebas, **~79 % de cobertura de líneas** (`@vitest/coverage-v8`).
+**Totales:** backend 59 unitarias + 48 de integración, **~94 % de cobertura de líneas** (JaCoCo); frontend 51 pruebas, **~80 % de cobertura de líneas** (`@vitest/coverage-v8`).
 
 > Con Podman en macOS, exportar antes de `./mvnw verify`:
 > `DOCKER_HOST=unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')` y `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock`.
