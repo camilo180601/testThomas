@@ -3,7 +3,7 @@ import { ORDER_STATUS_LABELS, OrderStatus } from '../core/models';
 
 @Component({
   selector: 'app-status-chip',
-  template: `<span class="chip" [class]="'chip ' + tone()">{{ label() }}</span>`,
+  templateUrl: './status-chip.component.html',
 })
 export class StatusChipComponent {
   readonly status = input<OrderStatus | 'ACTIVE' | 'INACTIVE' | 'LOW'>('ACTIVE');

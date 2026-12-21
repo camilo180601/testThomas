@@ -1,0 +1,4 @@
+.totals { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.totals > div { display: flex; gap: 24px; justify-content: space-between; min-width: 300px; }
+.tags { justify-content: flex-end !important; }
+.grand { font-size: 1.2em; font-weight: 600; border-top: 1px solid var(--mat-sys-outline-variant); padding-top: 6px; }

@@ -1,0 +1,7 @@
+.tab { padding: 16px 4px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.tab table { align-self: stretch; }
+.bars { align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: 200px 1fr 70px; align-items: center; gap: 8px; }
+.bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 18px; border-radius: 4px; background: var(--mat-sys-primary); min-width: 4px; }
+.bar-value { text-align: right; }

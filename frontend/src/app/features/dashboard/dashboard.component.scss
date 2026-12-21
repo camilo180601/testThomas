@@ -1,0 +1,4 @@
+.promo { margin-bottom: 24px; background: var(--mat-sys-tertiary-container); }
+.promo.off { background: var(--mat-sys-surface-container); }
+.promo-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.promo-text { flex: 1; min-width: 260px; line-height: 1.6; }

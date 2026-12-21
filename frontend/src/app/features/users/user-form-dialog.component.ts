@@ -15,44 +15,7 @@ import { NotificationService } from '../../core/services/notification.service';
   selector: 'app-user-form-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatSlideToggleModule],
-  template: `
-    <h2 mat-dialog-title>{{ user ? 'Editar usuario' : 'Nuevo usuario' }}</h2>
-    <mat-dialog-content>
-      <form [formGroup]="form" class="form-grid" id="userForm" (ngSubmit)="save()">
-        <mat-form-field>
-          <mat-label>Usuario</mat-label>
-          <input matInput formControlName="username" />
-          @if (form.controls.username.invalid) { <mat-error>3 a 50 caracteres: letras, números, . _ -</mat-error> }
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Rol</mat-label>
-          <mat-select formControlName="role">
-            <mat-option value="CUSTOMER">Cliente</mat-option>
-            <mat-option value="ADMIN">Administrador</mat-option>
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field class="full-row">
-          <mat-label>Nombre completo</mat-label>
-          <input matInput formControlName="fullName" />
-        </mat-form-field>
-        <mat-form-field class="full-row">
-          <mat-label>Correo</mat-label>
-          <input matInput type="email" formControlName="email" />
-          @if (form.controls.email.invalid) { <mat-error>Correo inválido</mat-error> }
-        </mat-form-field>
-        <mat-form-field class="full-row">
-          <mat-label>{{ user ? 'Nueva contraseña (opcional)' : 'Contraseña' }}</mat-label>
-          <input matInput type="password" formControlName="password" autocomplete="new-password" />
-          @if (form.controls.password.invalid) { <mat-error>Mínimo 8 caracteres</mat-error> }
-        </mat-form-field>
-        <mat-slide-toggle formControlName="active">Activo</mat-slide-toggle>
-      </form>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Cancelar</button>
-      <button mat-flat-button type="submit" form="userForm" [disabled]="form.invalid || saving()">Guardar</button>
-    </mat-dialog-actions>
-  `,
+  templateUrl: './user-form-dialog.component.html',
 })
 export class UserFormDialogComponent {
   readonly user = inject<User | undefined>(MAT_DIALOG_DATA);

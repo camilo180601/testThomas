@@ -1,0 +1,30 @@
+<mat-card>
+  @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+  <mat-card-header>
+    <mat-card-title class="title"><mat-icon>storefront</mat-icon> Iniciar sesión</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field>
+        <mat-label>Usuario</mat-label>
+        <input matInput formControlName="username" autocomplete="username" />
+        @if (form.controls.username.hasError('required')) { <mat-error>Requerido</mat-error> }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Contraseña</mat-label>
+        <input matInput [type]="hide() ? 'password' : 'text'" formControlName="password"
+               autocomplete="current-password" />
+        <button mat-icon-button matSuffix type="button" (click)="hide.set(!hide())">
+          <mat-icon>{{ hide() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) { <mat-error>Requerido</mat-error> }
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="form.invalid || loading()">Ingresar</button>
+    </form>
+    <div class="footer">¿No tiene cuenta? <a routerLink="/register">Regístrese</a></div>
+    <div class="hint">
+      Demo — admin: <b>admin / Admin123*</b><br />
+      Cliente frecuente: <b>ana.gomez / Cliente123*</b>
+    </div>
+  </mat-card-content>
+</mat-card>

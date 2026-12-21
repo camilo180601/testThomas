@@ -15,40 +15,7 @@ import { NotificationService } from '../../core/services/notification.service';
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink, MatCardModule, MatFormFieldModule, MatInputModule, MatButtonModule,
     MatIconModule, MatProgressBarModule],
-  template: `
-    <mat-card>
-      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
-      <mat-card-header>
-        <mat-card-title class="title"><mat-icon>person_add</mat-icon> Crear cuenta</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <form [formGroup]="form" (ngSubmit)="submit()">
-          <mat-form-field>
-            <mat-label>Nombre completo</mat-label>
-            <input matInput formControlName="fullName" />
-            @if (form.controls.fullName.invalid) { <mat-error>Requerido</mat-error> }
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Usuario</mat-label>
-            <input matInput formControlName="username" autocomplete="username" />
-            @if (form.controls.username.invalid) { <mat-error>3 a 50 caracteres: letras, números, . _ -</mat-error> }
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Correo</mat-label>
-            <input matInput type="email" formControlName="email" />
-            @if (form.controls.email.invalid) { <mat-error>Correo inválido</mat-error> }
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Contraseña</mat-label>
-            <input matInput type="password" formControlName="password" autocomplete="new-password" />
-            @if (form.controls.password.invalid) { <mat-error>Mínimo 8 caracteres</mat-error> }
-          </mat-form-field>
-          <button mat-flat-button type="submit" [disabled]="form.invalid || loading()">Registrarme</button>
-        </form>
-        <div class="footer">¿Ya tiene cuenta? <a routerLink="/login">Inicie sesión</a></div>
-      </mat-card-content>
-    </mat-card>
-  `,
+  templateUrl: './register.component.html',
   styleUrl: './auth-layout.scss',
 })
 export class RegisterComponent {

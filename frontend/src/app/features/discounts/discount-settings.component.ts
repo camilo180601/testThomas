@@ -21,55 +21,7 @@ export function toInputDateTime(value: string): string {
   selector: 'app-discount-settings',
   imports: [ReactiveFormsModule, DatePipe, MatCardModule, MatFormFieldModule, MatInputModule, MatButtonModule,
     MatSlideToggleModule, MatIconModule],
-  template: `
-    <div class="page-header"><h1>Configuración de descuentos</h1></div>
-    <mat-card>
-      <mat-card-content>
-        <p class="muted">
-          Las órdenes registradas dentro del rango obtienen el descuento de rango; los pedidos aleatorios obtienen el
-          descuento de pedido aleatorio en su lugar, y los clientes frecuentes suman el descuento adicional.
-          Fuera del rango no aplica ningún descuento.
-        </p>
-        <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
-          <mat-form-field>
-            <mat-label>Inicio del rango</mat-label>
-            <input matInput type="datetime-local" formControlName="rangeStart" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Fin del rango</mat-label>
-            <input matInput type="datetime-local" formControlName="rangeEnd" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>% descuento por rango</mat-label>
-            <input matInput type="number" min="0" max="100" formControlName="rangeDiscountPct" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>% pedido aleatorio</mat-label>
-            <input matInput type="number" min="0" max="100" formControlName="randomOrderDiscountPct" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>% adicional cliente frecuente</mat-label>
-            <input matInput type="number" min="0" max="100" formControlName="frequentCustomerDiscountPct" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Órdenes para ser cliente frecuente</mat-label>
-            <input matInput type="number" min="1" formControlName="frequentCustomerMinOrders" />
-          </mat-form-field>
-          <mat-slide-toggle formControlName="enabled" class="full-row">Promoción habilitada</mat-slide-toggle>
-          <div class="full-row">
-            <button mat-flat-button type="submit" [disabled]="form.invalid || saving()">
-              <mat-icon>save</mat-icon> Guardar
-            </button>
-            @if (current(); as c) {
-              <span class="muted" style="margin-left: 12px">
-                Última modificación: {{ c.updatedAt | date: 'medium' }} por {{ c.updatedBy }}
-              </span>
-            }
-          </div>
-        </form>
-      </mat-card-content>
-    </mat-card>
-  `,
+  templateUrl: './discount-settings.component.html',
 })
 export class DiscountSettingsComponent implements OnInit {
   private readonly service = inject(DiscountService);

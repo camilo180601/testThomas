@@ -23,60 +23,7 @@ import { StockAdjustDialogComponent } from './stock-adjust-dialog.component';
   imports: [ReactiveFormsModule, DatePipe, MatTableModule, MatPaginatorModule, MatFormFieldModule, MatInputModule,
     MatCheckboxModule, MatButtonModule, MatIconModule, MatCardModule, MatProgressBarModule, MatTooltipModule,
     StatusChipComponent],
-  template: `
-    <div class="page-header"><h1>Inventario</h1></div>
-    <div class="filters">
-      <mat-form-field>
-        <mat-label>Buscar por producto o SKU</mat-label>
-        <input matInput [formControl]="search" />
-        <mat-icon matSuffix>search</mat-icon>
-      </mat-form-field>
-      <mat-checkbox [formControl]="lowStock">Solo stock bajo</mat-checkbox>
-    </div>
-    <mat-card class="table-card">
-      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
-      <table mat-table [dataSource]="page()?.content ?? []" class="full">
-        <ng-container matColumnDef="sku">
-          <th mat-header-cell *matHeaderCellDef>SKU</th>
-          <td mat-cell *matCellDef="let i">{{ i.sku }}</td>
-        </ng-container>
-        <ng-container matColumnDef="product">
-          <th mat-header-cell *matHeaderCellDef>Producto</th>
-          <td mat-cell *matCellDef="let i">
-            {{ i.productName }} @if (!i.productActive) { <app-status-chip status="INACTIVE" /> }
-          </td>
-        </ng-container>
-        <ng-container matColumnDef="quantity">
-          <th mat-header-cell *matHeaderCellDef class="num">Existencias</th>
-          <td mat-cell *matCellDef="let i" class="num"><b>{{ i.quantity }}</b></td>
-        </ng-container>
-        <ng-container matColumnDef="minStock">
-          <th mat-header-cell *matHeaderCellDef class="num">Mínimo</th>
-          <td mat-cell *matCellDef="let i" class="num">{{ i.minStock }}</td>
-        </ng-container>
-        <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let i">
-            <app-status-chip [status]="i.lowStock ? 'LOW' : 'ACTIVE'" [text]="i.lowStock ? 'Stock bajo' : 'OK'" />
-          </td>
-        </ng-container>
-        <ng-container matColumnDef="updated">
-          <th mat-header-cell *matHeaderCellDef>Última modificación</th>
-          <td mat-cell *matCellDef="let i">{{ i.updatedAt | date: 'short' }} <span class="muted">{{ i.updatedBy }}</span></td>
-        </ng-container>
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef></th>
-          <td mat-cell *matCellDef="let i">
-            <button mat-stroked-button (click)="adjust(i)"><mat-icon>tune</mat-icon> Ajustar</button>
-          </td>
-        </ng-container>
-        <tr mat-header-row *matHeaderRowDef="columns"></tr>
-        <tr mat-row *matRowDef="let row; columns: columns"></tr>
-      </table>
-      <mat-paginator [length]="page()?.totalElements ?? 0" [pageSize]="size" [pageIndex]="pageIndex"
-                     [pageSizeOptions]="[10, 25, 50]" (page)="onPage($event)" />
-    </mat-card>
-  `,
+  templateUrl: './inventory-list.component.html',
 })
 export class InventoryListComponent implements OnInit {
   private readonly service = inject(InventoryService);

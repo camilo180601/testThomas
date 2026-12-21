@@ -15,39 +15,7 @@ import { NotificationService } from '../../core/services/notification.service';
   selector: 'app-stock-adjust-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule,
     MatButtonToggleModule],
-  template: `
-    <h2 mat-dialog-title>Ajustar stock — {{ data.productName }}</h2>
-    <mat-dialog-content>
-      <p class="muted">Existencias actuales: <b>{{ data.quantity }}</b></p>
-      <form [formGroup]="form" id="adjustForm" (ngSubmit)="save()" style="display:flex;flex-direction:column;gap:12px">
-        <mat-button-toggle-group formControlName="type">
-          <mat-button-toggle value="IN">Entrada</mat-button-toggle>
-          <mat-button-toggle value="OUT">Salida</mat-button-toggle>
-          <mat-button-toggle value="SET">Conteo físico</mat-button-toggle>
-        </mat-button-toggle-group>
-        <mat-form-field>
-          <mat-label>{{ form.value.type === 'SET' ? 'Cantidad exacta' : 'Unidades' }}</mat-label>
-          <input matInput type="number" min="0" formControlName="quantity" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Stock mínimo</mat-label>
-          <input matInput type="number" min="0" formControlName="minStock" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Motivo</mat-label>
-          <input matInput formControlName="reason" placeholder="Compra a proveedor, merma, inventario..." />
-          @if (form.controls.reason.invalid) { <mat-error>Indique el motivo</mat-error> }
-        </mat-form-field>
-        <p>Resultado: <b [style.color]="result() < 0 ? 'var(--mat-sys-error)' : null">{{ result() }}</b> unidades</p>
-      </form>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Cancelar</button>
-      <button mat-flat-button type="submit" form="adjustForm" [disabled]="form.invalid || result() < 0 || saving()">
-        Aplicar
-      </button>
-    </mat-dialog-actions>
-  `,
+  templateUrl: './stock-adjust-dialog.component.html',
 })
 export class StockAdjustDialogComponent {
   readonly data = inject<Inventory>(MAT_DIALOG_DATA);
